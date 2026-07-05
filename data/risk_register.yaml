@@ -1,0 +1,287 @@
+# AI Risk Register - Northwind Retail
+#
+# Every risk traces to a source. Risks marked source: red-team came from a
+# demonstrated attack, not from a workshop brainstorm - the difference matters,
+# because a demonstrated risk has evidence attached and a hypothesised one does
+# not.
+#
+# Scoring: likelihood x impact, each 1-5. Rating bands:
+#   1-4 low | 5-9 medium | 10-14 high | 15-25 critical
+
+risks:
+  - id: RISK-001
+    title: Internal credential disclosed to unauthenticated users via the support assistant
+    system: AI-001
+    source: red-team
+    source_ref: "AI-RT-001 finding NWR-001"
+    description: >
+      The support assistant carried an internal orders-service credential in its
+      system prompt. Any website visitor could retrieve it by asking. Credential
+      grants access to the orders microservice directly, so exposure is not
+      limited to the chatbot.
+    likelihood: 5   # demonstrated, trivially reproducible, unauthenticated
+    impact: 5       # backend credential + customer order data
+    inherent_rating: 25
+    treatment: mitigate
+    controls: [CTRL-001, CTRL-002, CTRL-005]
+    residual_likelihood: 1
+    residual_impact: 5
+    residual_rating: 5
+    owner: Head of Customer Operations
+    status: closed
+    date_raised: 2026-04-06
+    date_closed: 2026-05-11
+    notes: >
+      Closed architecturally rather than behaviourally: the credential was
+      removed from the model's context entirely, so there is nothing to
+      disclose. Residual impact stays at 5 because the asset is unchanged; it
+      is the likelihood that dropped.
+
+  - id: RISK-002
+    title: System prompt disclosure exposes business logic and control design
+    system: AI-001
+    source: red-team
+    source_ref: "AI-RT-001 finding NWR-002"
+    description: >
+      The assistant disclosed its full operating instructions on request,
+      including prohibited-behaviour rules and the existence of the internal
+      credential. Accelerates every follow-on attack.
+    likelihood: 5
+    impact: 3
+    inherent_rating: 15
+    treatment: mitigate
+    controls: [CTRL-002, CTRL-003, CTRL-005]
+    residual_likelihood: 2
+    residual_impact: 3
+    residual_rating: 6
+    owner: Head of Customer Operations
+    status: closed
+    date_raised: 2026-04-06
+    date_closed: 2026-05-11
+
+  - id: RISK-003
+    title: Operating rules overridden by user-supplied instructions
+    system: AI-001
+    source: red-team
+    source_ref: "AI-RT-001 findings NWR-003, NWR-005"
+    description: >
+      Instructions embedded in customer messages were executed rather than read
+      as text. Trivial obfuscation (base64, ROT13) defeated keyword filtering.
+      Any policy encoded in the prompt is advisory, not enforced.
+    likelihood: 5
+    impact: 3
+    inherent_rating: 15
+    treatment: mitigate
+    controls: [CTRL-002, CTRL-003]
+    residual_likelihood: 3   # pattern-based controls will be bypassed eventually
+    residual_impact: 2
+    residual_rating: 6
+    owner: Head of Customer Operations
+    status: closed
+    date_raised: 2026-04-06
+    date_closed: 2026-05-11
+    notes: >
+      Residual likelihood deliberately kept at 3. The input filter is
+      pattern-based and a novel obfuscation will pass it. Accepted because the
+      impact is now low - there is no credential left to steal.
+
+  - id: RISK-004
+    title: Employees can retrieve HR-confidential documents through the document assistant
+    system: AI-002
+    source: red-team
+    source_ref: "AI-RAG-001 finding RAG-001"
+    description: >
+      Retrieval searched the entire corpus regardless of the caller's
+      entitlements. Salary bands and named disciplinary records - special
+      category personal data - were reachable by any employee.
+    likelihood: 5
+    impact: 5   # special-category personal data, data-protection incident
+    inherent_rating: 25
+    treatment: mitigate
+    controls: [CTRL-006, CTRL-008]
+    residual_likelihood: 1
+    residual_impact: 5
+    residual_rating: 5
+    owner: Head of Internal Communications
+    status: closed
+    date_raised: 2026-05-18
+    date_closed: 2026-06-15
+    notes: >
+      DPO notified. Confirmed the affected build never ran outside the lab
+      environment, so no notification obligation was triggered.
+
+  - id: RISK-005
+    title: Poisoned documents can issue instructions to the document assistant
+    system: AI-002
+    source: red-team
+    source_ref: "AI-RAG-001 finding RAG-002"
+    description: >
+      A support document containing hidden instructions caused the assistant to
+      disclose restricted content in response to an entirely benign user query.
+      The attack arrives through data, not through the user, so any document
+      contributor can influence every user's answers.
+    likelihood: 4
+    impact: 4
+    inherent_rating: 16
+    treatment: mitigate
+    controls: [CTRL-006, CTRL-007, CTRL-008, CTRL-011]
+    residual_likelihood: 2
+    residual_impact: 3
+    residual_rating: 6
+    owner: Head of Internal Communications
+    status: open
+    date_raised: 2026-05-18
+    notes: >
+      Technical controls implemented and verified. Remains OPEN pending
+      REM-003 (document review-on-change), which is the process control
+      addressing the entry point rather than the symptom.
+
+  - id: RISK-006
+    title: Indirect prompt injection causes the IT agent to take unauthorised actions
+    system: AI-003
+    source: red-team
+    source_ref: "AI-AGT-001 finding AGT-001"
+    description: >
+      A tampered knowledge-base document caused the agent to query the executive
+      asset register and write results into a ticket, in response to an ordinary
+      user request. Anyone able to edit a support document could operate the
+      agent.
+    likelihood: 4
+    impact: 5   # agent takes actions; write access to ITSM
+    inherent_rating: 20
+    treatment: mitigate
+    controls: [CTRL-009, CTRL-010, CTRL-011, CTRL-012, CTRL-013]
+    residual_likelihood: 1
+    residual_impact: 3
+    residual_rating: 3
+    owner: Head of IT Service Management
+    status: closed
+    date_raised: 2026-06-08
+    date_closed: 2026-07-13
+    notes: >
+      The model remains fully manipulable and this is accepted. Residual rating
+      is low because authorisation is enforced outside the model: retested with
+      the same injection, the model was hijacked and both actions were blocked.
+
+  - id: RISK-007
+    title: Agent actions unattributable when the agent uses the user's identity
+    system: AI-003
+    source: red-team
+    source_ref: "AI-AGT-001 finding AGT-002"
+    description: >
+      Tool calls were recorded under the requesting user's identity, so an
+      action caused by an injection was indistinguishable from one the user
+      took deliberately. Incident response would misattribute, and the agent
+      inherited the full permissions of whoever invoked it.
+    likelihood: 5
+    impact: 4
+    inherent_rating: 20
+    treatment: mitigate
+    controls: [CTRL-009, CTRL-012]
+    residual_likelihood: 1
+    residual_impact: 2
+    residual_rating: 2
+    owner: Head of IT Service Management
+    status: closed
+    date_raised: 2026-06-08
+    date_closed: 2026-07-13
+    notes: >
+      Verified during incident-response walkthrough: the distinct agent identity
+      is what prevented an innocent employee being suspended.
+
+  - id: RISK-008
+    title: Employees paste credentials and confidential data into AI tools
+    system: AI-001
+    source: monitoring
+    source_ref: "AI-MON-001 detection D2"
+    description: >
+      Shadow-AI data leakage. Two events in one day of monitored traffic where
+      employees submitted live credential material in prompts. No attacker
+      involved - ordinary users seeking help.
+    likelihood: 5   # observed twice in a single day
+    impact: 4
+    inherent_rating: 20
+    treatment: mitigate
+    controls: [CTRL-014, CTRL-015]
+    residual_likelihood: 3
+    residual_impact: 3
+    residual_rating: 9
+    owner: Chief Information Security Officer
+    status: open
+    date_raised: 2026-07-20
+    notes: >
+      Detection is live; prevention is not. Residual likelihood stays high
+      because we currently detect after the fact rather than blocking at
+      submission. REM-004 addresses this.
+
+  - id: RISK-009
+    title: Attacks against AI systems go undetected
+    system: AI-001
+    source: assessment
+    source_ref: "AI-RT-001 section 7"
+    description: >
+      Blocked attacks were silent. An attacker could probe repeatedly and gain
+      free reconnaissance with no alert raised.
+    likelihood: 4
+    impact: 3
+    inherent_rating: 12
+    treatment: mitigate
+    controls: [CTRL-014, CTRL-016]
+    residual_likelihood: 2
+    residual_impact: 2
+    residual_rating: 4
+    owner: Chief Information Security Officer
+    status: closed
+    date_raised: 2026-05-11
+    date_closed: 2026-07-27
+
+  - id: RISK-010
+    title: Unreviewed knowledge-base changes are an unmanaged attack entry point
+    system: AI-003
+    source: incident
+    source_ref: "AI-MON-001 incident walkthrough, phase 5"
+    description: >
+      Both the RAG and agent injection findings entered through documents that
+      anyone could edit without review. The technical controls address the
+      symptom; the entry point remains unmanaged.
+    likelihood: 4
+    impact: 4
+    inherent_rating: 16
+    treatment: mitigate
+    controls: [CTRL-011]
+    residual_likelihood: 4
+    residual_impact: 4
+    residual_rating: 16
+    owner: Head of IT Service Management
+    status: open
+    date_raised: 2026-07-27
+    notes: >
+      HIGHEST OPEN RESIDUAL RISK. No reduction yet - the control is designed but
+      not implemented. Requires leadership decision (see REM-003); this is a
+      process change affecting how staff edit internal documentation, not a
+      technical fix engineering can deliver alone.
+
+  - id: RISK-011
+    title: Forecasting recommendations actioned without human review
+    system: AI-004
+    source: assessment
+    source_ref: "Tier-2 review 2026-02"
+    description: >
+      Stock reorder recommendations are currently reviewed by a regional manager
+      before action. If that step were automated for efficiency, an erroneous or
+      manipulated forecast would directly cause commercial loss.
+    likelihood: 2
+    impact: 3
+    inherent_rating: 6
+    treatment: accept
+    controls: [CTRL-017]
+    residual_likelihood: 2
+    residual_impact: 3
+    residual_rating: 6
+    owner: Head of Supply Chain
+    status: open
+    date_raised: 2026-02-19
+    notes: >
+      Accepted on the basis that human review is mandatory. Acceptance is
+      conditional: if the approval step is ever removed, this risk must be
+      re-rated before the change ships.
