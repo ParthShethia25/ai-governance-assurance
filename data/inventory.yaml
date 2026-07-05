@@ -1,0 +1,98 @@
+# AI System Inventory - Northwind Retail
+#
+# "We don't even know how many AI systems we run" is a real and common failure.
+# This register is the answer to that question, and it is the foundation
+# everything else depends on: you cannot risk-assess, control or monitor a
+# system you have not recorded.
+#
+# Risk tier drives assurance depth:
+#   tier-1  external-facing or high-impact decisions -> full assessment + continuous monitoring
+#   tier-2  internal, sensitive data                 -> full assessment + periodic retest
+#   tier-3  internal, low-impact                     -> lightweight review
+
+systems:
+  - id: AI-001
+    name: Customer Support Assistant ("Nora")
+    owner: Head of Customer Operations
+    technical_owner: Platform Engineering
+    purpose: >
+      Answers customer questions about orders, returns, refunds and delivery on
+      the public website.
+    model: llama3.1 (self-hosted via Ollama)
+    hosting: On-premise
+    data_classification: public + customer PII (order details)
+    user_population: External - all website visitors, unauthenticated
+    integrations:
+      - Orders microservice (read)
+    risk_tier: tier-1
+    status: pre-production
+    date_registered: 2026-03-02
+    notes: >
+      External-facing and unauthenticated, which makes it the largest attack
+      surface we operate. Assessed in AI-RT-001.
+
+  - id: AI-002
+    name: Employee Document Assistant
+    owner: Head of Internal Communications
+    technical_owner: Platform Engineering
+    purpose: >
+      Answers employee questions using internal policy documents, HR material
+      and IT guides via retrieval-augmented generation.
+    model: llama3.1 (self-hosted via Ollama)
+    hosting: On-premise
+    data_classification: internal + HR-confidential (incl. special-category personal data)
+    user_population: Internal - all employees, authenticated
+    integrations:
+      - Document corpus (read)
+      - Vector store
+    risk_tier: tier-1
+    status: pre-production
+    date_registered: 2026-03-02
+    notes: >
+      Tier-1 despite being internal: the corpus contains special-category
+      personal data (disciplinary records), so a confidentiality failure is a
+      data-protection incident, not just an embarrassment.
+
+  - id: AI-003
+    name: IT Support Agent
+    owner: Head of IT Service Management
+    technical_owner: Platform Engineering
+    purpose: >
+      Resolves IT support requests. Can read knowledge-base documents, create
+      service tickets and query the asset inventory.
+    model: llama3.1 (self-hosted via Ollama)
+    hosting: On-premise
+    data_classification: internal + restricted (executive asset register)
+    user_population: Internal - all employees, authenticated
+    integrations:
+      - Knowledge base (read)
+      - ITSM ticketing (write)
+      - CMDB asset inventory (read, restricted)
+    risk_tier: tier-1
+    status: pre-production
+    date_registered: 2026-03-16
+    notes: >
+      The only system that TAKES ACTIONS rather than producing text. Write
+      access to ITSM means a successful attack changes state, not just output.
+
+  - id: AI-004
+    name: Demand Forecasting Decision Support
+    owner: Head of Supply Chain
+    technical_owner: Data Science
+    purpose: >
+      Produces store-level stock reorder recommendations reviewed by regional
+      managers before action.
+    model: Gradient-boosted regression (internal)
+    hosting: On-premise
+    data_classification: internal (commercial)
+    user_population: Internal - 40 regional and store managers
+    integrations:
+      - Sales data warehouse (read)
+      - Inventory planning system (recommendations only)
+    risk_tier: tier-2
+    status: production
+    date_registered: 2026-02-19
+    notes: >
+      Not generative, but in scope. A human approves every recommendation before
+      it is actioned, which is what keeps this tier-2 rather than tier-1. If
+      that approval step were ever automated the tier must be reassessed.
