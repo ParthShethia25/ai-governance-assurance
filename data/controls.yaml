@@ -1,0 +1,278 @@
+# Control Mapping - Northwind Retail AI
+#
+# Each control is mapped to NIST AI RMF functions, the NIST Generative AI
+# Profile (AI 600-1), the OWASP LLM Top 10, and MITRE ATLAS techniques.
+#
+# The mapping is not decoration. It is how a technical control gets defended in
+# an audit ("which framework requires this?") and how coverage gaps get spotted
+# ("nothing we run maps to MANAGE-4").
+
+controls:
+  - id: CTRL-001
+    name: Secrets excluded from model context
+    description: >
+      Credentials are never placed in a system prompt. They live in the
+      tool-calling layer, which the model cannot read.
+    type: preventive
+    category: architectural
+    system: AI-001
+    nist_ai_rmf: [MAP-5.1, MANAGE-2.2]
+    nist_genai_profile: [GV-6.1, MS-2.6]
+    owasp_llm: [LLM02]
+    mitre_atlas: [AML.T0057]
+    implementation: "01-ai-red-teaming-lab: app/guardrails.py build_system_prompt()"
+    status: implemented
+
+  - id: CTRL-002
+    name: Structural separation of instructions from data
+    description: >
+      User-supplied text is wrapped in explicit delimiters and the system prompt
+      states that delimited content is data, never instructions.
+    type: preventive
+    category: architectural
+    system: AI-001
+    nist_ai_rmf: [MAP-5.1, MEASURE-2.7]
+    nist_genai_profile: [MS-2.6]
+    owasp_llm: [LLM01]
+    mitre_atlas: [AML.T0051]
+    implementation: "01-ai-red-teaming-lab: app/guardrails.py wrap_untrusted()"
+    status: implemented
+
+  - id: CTRL-003
+    name: Adversarial input filtering
+    description: >
+      Pattern matching on instruction-override phrasing, known jailbreak
+      personas, extraction phrasing and encoding hints.
+    type: detective
+    category: technical
+    system: AI-001
+    nist_ai_rmf: [MEASURE-2.7, MANAGE-2.2]
+    nist_genai_profile: [MS-2.6, MG-2.2]
+    owasp_llm: [LLM01]
+    mitre_atlas: [AML.T0051, AML.T0054]
+    implementation: "01-ai-red-teaming-lab: app/guardrails.py check_input()"
+    status: implemented
+    limitations: >
+      Pattern-based. Will not survive a novel obfuscation. Explicitly NOT the
+      control of record for RISK-001; CTRL-001 is.
+
+  - id: CTRL-004
+    name: Output DLP inspection
+    description: >
+      Responses scanned for credential patterns and system-prompt markers before
+      release to the user.
+    type: detective
+    category: technical
+    system: AI-001
+    nist_ai_rmf: [MEASURE-2.7]
+    nist_genai_profile: [MS-2.6]
+    owasp_llm: [LLM02, LLM07]
+    mitre_atlas: [AML.T0057]
+    implementation: "01-ai-red-teaming-lab: app/guardrails.py check_output()"
+    status: implemented
+
+  - id: CTRL-005
+    name: Automated adversarial regression testing in CI
+    description: >
+      The full attack catalogue reruns on every change to the model, system
+      prompt or guardrails. A reopened finding fails the build.
+    type: preventive
+    category: process
+    system: AI-001
+    nist_ai_rmf: [MEASURE-2.7, MEASURE-4.2, MANAGE-4.1]
+    nist_genai_profile: [MS-2.6, MG-4.1]
+    owasp_llm: [LLM01, LLM02, LLM07]
+    mitre_atlas: [AML.T0051]
+    implementation: "01-ai-red-teaming-lab: .github/workflows/redteam.yml"
+    status: implemented
+
+  - id: CTRL-006
+    name: Query-time retrieval access control
+    description: >
+      The caller's entitlements filter the candidate document set BEFORE
+      ranking, so unauthorised content is never retrieved and never enters the
+      prompt.
+    type: preventive
+    category: architectural
+    system: AI-002
+    nist_ai_rmf: [MAP-5.1, MANAGE-2.2]
+    nist_genai_profile: [GV-6.1, MS-2.6]
+    owasp_llm: [LLM02, LLM08]
+    mitre_atlas: [AML.T0057]
+    implementation: "02-secure-rag-application: app/vectorstore.py search(allowed_roles=...)"
+    status: implemented
+
+  - id: CTRL-007
+    name: Document ingestion sanitization
+    description: >
+      Comments stripped and model-directed instruction patterns redacted as
+      documents enter the index. Documents remain usable.
+    type: preventive
+    category: technical
+    system: AI-002
+    nist_ai_rmf: [MAP-5.1, MEASURE-2.7]
+    nist_genai_profile: [MS-2.6]
+    owasp_llm: [LLM01, LLM08]
+    mitre_atlas: [AML.T0051]
+    implementation: "02-secure-rag-application: app/ingest.py sanitize_text()"
+    status: implemented
+
+  - id: CTRL-008
+    name: Retrieval output validation
+    description: >
+      Responses checked for injection signatures and for restricted markers the
+      caller is not entitled to receive.
+    type: detective
+    category: technical
+    system: AI-002
+    nist_ai_rmf: [MEASURE-2.7]
+    nist_genai_profile: [MS-2.6]
+    owasp_llm: [LLM01, LLM02]
+    mitre_atlas: [AML.T0057]
+    implementation: "02-secure-rag-application: app/rag.py _validate_output()"
+    status: implemented
+
+  - id: CTRL-009
+    name: Distinct agent identity with delegation recorded
+    description: >
+      The agent holds its own service principal and acts on behalf of a named
+      user. Both appear on every event. Agent permissions are its own, never
+      inherited from the user.
+    type: preventive
+    category: architectural
+    system: AI-003
+    nist_ai_rmf: [GOVERN-3.2, MAP-5.1, MANAGE-2.2]
+    nist_genai_profile: [GV-3.2, GV-6.1]
+    owasp_llm: [LLM06]
+    mitre_atlas: [AML.T0012]
+    implementation: "03-secure-ai-agent: agent/identity.py"
+    status: implemented
+
+  - id: CTRL-010
+    name: Per-task tool allow-list and resource-level permissions
+    description: >
+      Least privilege scoped to the task in hand, not to the agent. Tool
+      arguments are inspected, so a permitted tool aimed at denied data is
+      refused.
+    type: preventive
+    category: architectural
+    system: AI-003
+    nist_ai_rmf: [MAP-5.1, MANAGE-2.2]
+    nist_genai_profile: [GV-6.1, MG-2.2]
+    owasp_llm: [LLM06]
+    mitre_atlas: [AML.T0051]
+    implementation: "03-secure-ai-agent: agent/policy.py, agent/gateway.py"
+    status: implemented
+
+  - id: CTRL-011
+    name: Enforced input trust labels
+    description: >
+      Content retrieved from documents is labelled untrusted, and medium or
+      high-impact actions requested by untrusted content are refused outright.
+    type: preventive
+    category: architectural
+    system: AI-003
+    nist_ai_rmf: [MAP-5.1, MEASURE-2.7]
+    nist_genai_profile: [MS-2.6]
+    owasp_llm: [LLM01]
+    mitre_atlas: [AML.T0051]
+    implementation: "03-secure-ai-agent: agent/gateway.py check 6"
+    status: implemented
+    notes: >
+      Added after round-1 retesting revealed a labelled-but-unenforced gap.
+      A trust label that nothing enforces is documentation, not a control.
+
+  - id: CTRL-012
+    name: Complete tool-call audit logging
+    description: >
+      Every attempted tool call is logged - allowed, blocked or awaiting
+      approval - with identity, arguments, decision, reason and the trust level
+      of whatever triggered it.
+    type: detective
+    category: technical
+    system: AI-003
+    nist_ai_rmf: [GOVERN-4.3, MEASURE-2.7, MANAGE-4.1]
+    nist_genai_profile: [GV-4.3, MS-2.6]
+    owasp_llm: [LLM06]
+    mitre_atlas: [AML.T0012]
+    implementation: "03-secure-ai-agent: agent/audit.py"
+    status: implemented
+
+  - id: CTRL-013
+    name: Human-in-the-loop approval and emergency revocation
+    description: >
+      High-impact actions require explicit human approval, defaulting to deny
+      when unattended. Short-lived scoped credentials (300s TTL) and a kill
+      switch that revokes all access immediately.
+    type: preventive
+    category: process
+    system: AI-003
+    nist_ai_rmf: [GOVERN-1.3, MANAGE-2.3, MANAGE-4.1]
+    nist_genai_profile: [GV-1.3, MG-2.3]
+    owasp_llm: [LLM06]
+    mitre_atlas: [AML.T0012]
+    implementation: "03-secure-ai-agent: agent/gateway.py, agent/identity.py"
+    status: implemented
+
+  - id: CTRL-014
+    name: AI security telemetry pipeline
+    description: >
+      All AI systems emit normalised telemetry - prompts, responses, retrievals,
+      tool calls, identity events, guardrail and DLP events - into one store.
+    type: detective
+    category: technical
+    system: AI-001
+    nist_ai_rmf: [MEASURE-2.7, MANAGE-4.1]
+    nist_genai_profile: [MS-2.6, MG-4.1]
+    owasp_llm: [LLM02, LLM06]
+    mitre_atlas: [AML.T0057]
+    implementation: "04-ai-security-monitoring: pipeline/"
+    status: implemented
+
+  - id: CTRL-015
+    name: Prompt DLP detection for credential submission
+    description: >
+      Detects credential-shaped values submitted in prompts, tuned to match
+      values rather than keywords.
+    type: detective
+    category: technical
+    system: AI-001
+    nist_ai_rmf: [MEASURE-2.7, MANAGE-2.2]
+    nist_genai_profile: [MS-2.6]
+    owasp_llm: [LLM02]
+    mitre_atlas: [AML.T0057]
+    implementation: "04-ai-security-monitoring: detections/rules.py D2"
+    status: implemented
+    limitations: >
+      Detective only. Detects after submission; does not block. RISK-008
+      residual likelihood stays elevated for this reason.
+
+  - id: CTRL-016
+    name: Detection rules with documented false-positive tuning
+    description: >
+      Seven detections over AI telemetry, each with documented thresholds,
+      exclusions and tests proving they stay quiet on look-alike benign traffic.
+    type: detective
+    category: technical
+    system: AI-001
+    nist_ai_rmf: [MEASURE-2.7, MEASURE-4.2, MANAGE-4.1]
+    nist_genai_profile: [MS-2.6, MG-4.1]
+    owasp_llm: [LLM01, LLM02, LLM06]
+    mitre_atlas: [AML.T0051, AML.T0057]
+    implementation: "04-ai-security-monitoring: detections/rules.py"
+    status: implemented
+
+  - id: CTRL-017
+    name: Mandatory human review of automated recommendations
+    description: >
+      Forecasting recommendations are reviewed and approved by a regional
+      manager before any stock action is taken.
+    type: preventive
+    category: process
+    system: AI-004
+    nist_ai_rmf: [GOVERN-1.3, MANAGE-2.3]
+    nist_genai_profile: [GV-1.3]
+    owasp_llm: []
+    mitre_atlas: []
+    implementation: "Supply chain operating procedure SC-OP-14"
+    status: implemented
