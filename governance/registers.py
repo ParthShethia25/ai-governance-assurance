@@ -23,78 +23,21 @@ BANDS = [(15, "critical"), (10, "high"), (5, "medium"), (0, "low")]
 def _load_yaml(path: Path) -> dict:
     """Read a register file.
 
-    Uses PyYAML when it is installed, and falls back to a small parser for the
-    subset of YAML these registers use, so the dashboard builds in a clean
-    environment with no dependencies.
+    PyYAML is a hard requirement rather than an optional one. An earlier version
+    fell back to a hand-rolled parser when PyYAML was missing, and that parser
+    mis-read the nested lists in the inventory — reporting 8 AI systems where
+    there are 4. A governance register that is quietly wrong is worse than one
+    that will not load, so this fails loudly instead.
     """
     try:
         import yaml
+    except ImportError as exc:  # pragma: no cover - environment failure
+        raise RuntimeError(
+            "PyYAML is required to read the governance registers. "
+            "Install it with: python -m pip install -r requirements.txt"
+        ) from exc
 
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
-    except ImportError:
-        return _parse_simple_yaml(path.read_text(encoding="utf-8"))
-
-
-def _coerce(value: str) -> Any:
-    value = value.strip()
-    if value in {"null", "~", ""}:
-        return None
-    if value in {"true", "True"}:
-        return True
-    if value in {"false", "False"}:
-        return False
-    if value.startswith("[") and value.endswith("]"):
-        inner = value[1:-1].strip()
-        return [_coerce(v) for v in inner.split(",")] if inner else []
-    try:
-        return int(value)
-    except ValueError:
-        return value
-
-
-def _parse_simple_yaml(text: str) -> dict:
-    """Parse the register subset: one top-level key holding a list of maps."""
-    root_key, items, current = None, [], None
-    pending_block, block_lines = None, []
-
-    def flush() -> None:
-        nonlocal pending_block, block_lines
-        if pending_block and current is not None:
-            current[pending_block[0]] = " ".join(
-                ln.strip() for ln in block_lines if ln.strip()
-            )
-        pending_block, block_lines = None, []
-
-    for raw in text.splitlines():
-        stripped = raw.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        indent = len(raw) - len(raw.lstrip())
-        if pending_block:
-            if indent > pending_block[1]:
-                block_lines.append(raw)
-                continue
-            flush()
-        if indent == 0 and stripped.endswith(":"):
-            root_key = stripped[:-1]
-            continue
-        if stripped.startswith("- "):
-            flush()
-            if current:
-                items.append(current)
-            current = {}
-            stripped, indent = stripped[2:], indent + 2
-        if ":" in stripped and current is not None:
-            key, _, value = stripped.partition(":")
-            if value.strip() in {">", "|", ">-", "|-"}:
-                pending_block, block_lines = (key.strip(), indent), []
-            else:
-                current[key.strip()] = _coerce(value)
-
-    flush()
-    if current:
-        items.append(current)
-    return {root_key: items} if root_key else {}
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
 def band(score: int) -> str:
@@ -162,3 +105,45 @@ def load_registers(data_dir: Path | None = None) -> Registers:
         evidence=_load_yaml(d / "evidence.yaml").get("evidence", []),
         tickets=_load_yaml(d / "remediation.yaml").get("tickets", []),
     )
+
+
+def validate(regs: Registers) -> list[str]:
+    """Referential integrity across the registers.
+
+    Returns a list of problems; empty means the governance chain is intact.
+    """
+    problems: list[str] = []
+    system_ids = {s["id"] for s in regs.systems}
+    control_ids = {c["id"] for c in regs.controls}
+    risk_ids = {r["id"] for r in regs.risks}
+
+    for r in regs.risks:
+        if r.get("system") not in system_ids:
+            problems.append(f"{r['id']}: unknown system '{r.get('system')}'")
+        for cid in r.get("controls") or []:
+            if cid not in control_ids:
+                problems.append(f"{r['id']}: cites unknown control '{cid}'")
+        if not r.get("controls"):
+            problems.append(f"{r['id']}: no controls mapped")
+
+    for c in regs.controls:
+        if c.get("system") not in system_ids:
+            problems.append(f"{c['id']}: unknown system '{c.get('system')}'")
+        if not regs.evidence_for(c["id"]):
+            problems.append(f"{c['id']}: no evidence defined - control is unverified")
+
+    for e in regs.evidence:
+        if e.get("control") not in control_ids:
+            problems.append(f"{e['id']}: evidence for unknown control '{e.get('control')}'")
+        if not e.get("proof_artefact"):
+            problems.append(f"{e['id']}: no proof artefact recorded")
+
+    for t in regs.tickets:
+        for rid in str(t.get("risk", "")).split(","):
+            rid = rid.strip()
+            if rid and rid not in risk_ids:
+                problems.append(f"{t['id']}: references unknown risk '{rid}'")
+        if t.get("status") == "closed" and not t.get("retest_ref"):
+            problems.append(f"{t['id']}: closed without a retest reference")
+
+    return problems
