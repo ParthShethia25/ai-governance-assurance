@@ -32,6 +32,12 @@ def _pct(n: int, d: int) -> str:
     return f"{(n / d * 100):.0f}%" if d else "n/a"
 
 
+def _as_of(regs: Registers) -> str:
+    """The 'as of' date for the posture: the most recent evidence verification."""
+    dates = [str(e["last_verified"]) for e in regs.evidence if e.get("last_verified")]
+    return max(dates) if dates else date.today().isoformat()
+
+
 def compute(regs: Registers) -> dict:
     risks = regs.risks
     open_risks = regs.open_risks()
@@ -45,7 +51,11 @@ def compute(regs: Registers) -> dict:
     automated = [e for e in regs.evidence if e.get("frequency") == "continuous"]
 
     return {
-        "generated": date.today().isoformat(),
+        # Derived from the registers, not from the wall clock. The dashboard is
+        # a rendering of the register state, so regenerating it without changing
+        # any register must produce a byte-identical file - that is what lets CI
+        # assert the published dashboard has not drifted from its source data.
+        "generated": _as_of(regs),
         "systems": len(regs.systems),
         "tier1": len([s for s in regs.systems if s.get("risk_tier") == "tier-1"]),
         "in_production": len([s for s in regs.systems if s.get("status") == "production"]),
