@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Risk Posture - Northwind Retail</title>
+<style>
+:root { --bg:#fff; --fg:#1a1d21; --muted:#5b636b; --line:#e3e6e9;
+        --crit:#b3261e; --high:#c2620f; --med:#8a6d00; --low:#1e6b3a; --card:#f7f8f9; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#15181b; --fg:#e8eaed; --muted:#9aa2aa; --line:#2c3238;
+          --card:#1c2024; --crit:#f2857c; --high:#f0a860; --med:#ddc35c; --low:#6ecf95; }
+}
+* { box-sizing:border-box }
+body { margin:0; padding:2rem 1.25rem; background:var(--bg); color:var(--fg);
+  font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+.wrap { max-width:1000px; margin:0 auto }
+h1 { font-size:1.75rem; margin:0 0 .25rem }
+h2 { font-size:1.15rem; margin:2.5rem 0 .75rem; padding-bottom:.4rem;
+  border-bottom:1px solid var(--line) }
+.sub { color:var(--muted); margin:0 0 2rem; font-size:.9rem }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.75rem }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem }
+.card .n { font-size:1.9rem; font-weight:650; line-height:1.1 }
+.card .l { color:var(--muted); font-size:.8rem; margin-top:.3rem }
+.tablewrap { overflow-x:auto }
+table { border-collapse:collapse; width:100%; font-size:.875rem; min-width:560px }
+th,td { text-align:left; padding:.55rem .6rem; border-bottom:1px solid var(--line);
+  vertical-align:top }
+th { color:var(--muted); font-weight:600; font-size:.78rem; text-transform:uppercase;
+  letter-spacing:.03em }
+.res { font-weight:650 }
+.band { padding:.12rem .5rem; border-radius:999px; font-size:.75rem; font-weight:600 }
+.band.critical { color:var(--crit); border:1px solid var(--crit) }
+.band.high { color:var(--high); border:1px solid var(--high) }
+.band.medium { color:var(--med); border:1px solid var(--med) }
+.band.low { color:var(--low); border:1px solid var(--low) }
+.note { background:var(--card); border-left:3px solid var(--high);
+  padding:.9rem 1.1rem; border-radius:0 8px 8px 0; margin:1rem 0 }
+</style></head><body><div class="wrap">
+<h1>AI Risk Posture</h1>
+<p class="sub">Northwind Retail &middot; Generated 2026-08-11 &middot;
+Derived from the governance registers</p>
+
+<div class="grid">
+  <div class="card"><div class="n">4</div>
+    <div class="l">AI systems (3 tier-1)</div></div>
+  <div class="card"><div class="n">4</div>
+    <div class="l">Open risks of 11</div></div>
+  <div class="card"><div class="n">64%</div>
+    <div class="l">Aggregate risk reduction</div></div>
+  <div class="card"><div class="n">16/17</div>
+    <div class="l">Control evidence passing</div></div>
+  <div class="card"><div class="n">94%</div>
+    <div class="l">Evidence automated</div></div>
+  <div class="card"><div class="n">3</div>
+    <div class="l">Open remediation tickets</div></div>
+</div>
+
+<h2>Major risks by residual rating</h2>
+<div class="tablewrap"><table>
+<tr><th>Risk</th><th>System</th><th>Inherent</th><th>Residual</th><th>Band</th><th>Status</th></tr>
+<tr><td><strong>RISK-010</strong> Unreviewed knowledge-base changes are an unmanaged attack en</td><td>AI-003</td><td>16</td><td class='res'>16</td><td><span class='band critical'>critical</span></td><td>open</td></tr><tr><td><strong>RISK-008</strong> Employees paste credentials and confidential data into AI to</td><td>AI-001</td><td>20</td><td class='res'>9</td><td><span class='band medium'>medium</span></td><td>open</td></tr><tr><td><strong>RISK-002</strong> System prompt disclosure exposes business logic and control </td><td>AI-001</td><td>15</td><td class='res'>6</td><td><span class='band medium'>medium</span></td><td>closed</td></tr><tr><td><strong>RISK-003</strong> Operating rules overridden by user-supplied instructions</td><td>AI-001</td><td>15</td><td class='res'>6</td><td><span class='band medium'>medium</span></td><td>closed</td></tr><tr><td><strong>RISK-005</strong> Poisoned documents can issue instructions to the document as</td><td>AI-002</td><td>16</td><td class='res'>6</td><td><span class='band medium'>medium</span></td><td>open</td></tr>
+</table></div>
+
+<div class="note"><strong>Concentration of risk is not technical.</strong>
+The highest open residual risk (RISK-010, rating 16, unreduced) is an unmanaged
+process: anyone can edit the documents our AI systems read, without review. Both
+injection findings entered through that route. The technical controls contain the
+damage; nothing yet manages the entry point.</div>
+
+<h2>Open remediation tickets</h2>
+<div class="tablewrap"><table>
+<tr><th>Ticket</th><th>Priority</th><th>Owner</th><th>Due</th></tr>
+<tr><td><strong>REM-003</strong> Introduce review-on-change for knowledge-base and corpus doc</td><td>high</td><td>Head of IT Service Management</td><td>2026-09-15</td></tr><tr><td><strong>REM-004</strong> Block credential submission at the prompt boundary rather th</td><td>high</td><td>Platform Engineering</td><td>2026-09-01</td></tr><tr><td><strong>REM-007</strong> Reassign quarterly evidence verification for CTRL-017</td><td>medium</td><td>Head of Supply Chain</td><td>2026-08-29</td></tr>
+</table></div>
+
+<h2>Decisions needing leadership approval</h2>
+<div class="tablewrap"><table>
+<tr><th>Decision</th><th>Why leadership</th><th>Linked to</th></tr>
+<tr><td>Approve review-on-change for knowledge-base documents</td>
+<td>Process change affecting all staff; engineering cannot deliver alone</td>
+<td>RISK-010, REM-003</td></tr>
+<tr><td>Approve inline blocking of credentials in prompts</td>
+<td>Usability vs data-loss trade-off is a business decision</td>
+<td>RISK-008, REM-004</td></tr>
+<tr><td>Nominate a new approver for CTRL-017 evidence</td>
+<td>Previous reviewer has left; only overdue control in the register</td>
+<td>RISK-011, REM-007</td></tr>
+<tr><td>Confirm launch gate for tier-1 systems</td>
+<td>No tier-1 system ships until its test suite passes and evidence is green</td>
+<td>All tier-1</td></tr>
+</table></div>
+
+<p class="sub" style="margin-top:2.5rem">Every figure on this page is derived
+from the registers in <code>data/</code>. Cross-register integrity is validated
+on each CI run.</p>
+</div></body></html>
