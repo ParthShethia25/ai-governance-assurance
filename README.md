@@ -179,3 +179,15 @@ results/      HTML dashboard, metrics, rendered threads (generated)
 
 *Northwind Retail is fictional. All systems, risks, owners and personal data in
 these registers are synthetic.*
+
+## Credits
+
+The brief for this project — the business scenario, the architecture sketch and
+the portfolio checklist — comes from the
+[AI-Security-Projects](https://github.com/taimurijlal/AI-Security-Projects)
+collection by Taimur Ijlal. The implementation, attack suites, controls,
+tests, findings and written reports in this repository are my own work.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
